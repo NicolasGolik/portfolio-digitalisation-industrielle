@@ -139,10 +139,10 @@ Les résultats utilisent les compteurs du modèle. La cuve de transfert cumule t
 
 ## Jalon 5 — ordres, analyses et atelier local
 
-- Le plan nominal lance quatre ordres successifs de 367, 411, 389 et 402 poches, aux formats 500 mL, 1 L, 500 mL et 1 L. Les quantités sont des quantités lancées. Un rebut ne déclenche pas automatiquement un remplacement.
+- Le plan nominal lance quatre ordres successifs de 367, 411, 389 et 402 poches, aux formats 500 mL, 1 L, 500 mL et 1 L. La liste `Formats` contient directement les volumes en mL (`{500,1000,500,1000}`). Les quantités sont des quantités lancées. Un rebut ne déclenche pas automatiquement un remplacement. Lors d'un changement de format, le poste attend la disponibilité de la doseuse et de l'opérateur partagé. Il réserve l'opérateur pendant les 45 s de réglage, puis le libère. Au même format, la poche passe sans régler ni attendre l'opérateur. Les deux chemins respectent l'ordre de la file d'entrée.
 - Les poches conformes des lots incomplets restent dans la file de leur format. Elles peuvent rejoindre le prochain carton de ce format. Les ordres et les poches restent identifiables, même si un carton regroupe deux ordres du même format.
 - Le contrôle choisit la première poche dont la file de destination a de la place. Il retient donc une poche avant inspection lorsque la file de son format est pleine. Le passage de l'autre format dépend de sa présence dans le tampon de contrôle.
-- La dose présente un décalage sur les cinq premières poches après réglage. Le risque simulé de microfuite augmente avec le temps de marche du scellage depuis la dernière réparation. La durée jusqu'à la panne est tirée entre 24 et 52 min de marche. La réparation réinitialise l'usure au cycle suivant. La vibration est un signal synthétique bruité.
+- La dose présente un décalage sur les cinq premières poches après réglage. Le risque simulé de microfuite augmente avec le temps de marche du scellage depuis la dernière réparation. La durée jusqu'à la panne suit une loi de Weibull d'indice de forme 2 et d'échelle 42,87841 min, soit une moyenne de 38 min de marche. Ce choix synthétique fait croître le risque avec le temps de marche, sans imposer de borne à 52 min. La réparation réinitialise l'usure au cycle suivant. La vibration est un signal synthétique bruité.
 - Le TRS est une mesure de référence à l'échelle de la ligne, rapportée à l'horizon planifié de simulation. Il utilise le temps de fonctionnement au scellage et des temps idéaux pondérés par format, à 360 et 180 poches/h. Les fins d'ordre sans demande restent incluses dans cet horizon. Les états du scellage et les causes au remplissage et au contrôle sont visibles pendant le scénario.
 - Le bilan sépare les litres purgés, expédiés et rebutés. Le solde en encours inclut le résidu numérique lié au pas de 0,1 s du circuit liquide. Ce solde peut être légèrement négatif quand l'encours réel est proche de zéro. L'énergie de marche conserve les puissances du jalon 3. Des puissances supplémentaires s'appliquent aux temps d'attente et d'arrêt selon le poste.
 
@@ -155,6 +155,12 @@ Les résultats utilisent les compteurs du modèle. La cuve de transfert cumule t
 
 ### Jeux de données
 
-Les CSV de qualité regroupent les poches qui atteignent le contrôle. Le verdict 1 indique une poche conforme, 2 un défaut de volume et 3 une microfuite. Pour prédire en amont du contrôle, choisir les variables disponibles au moment de la prédiction. La dose, si elle n'a pas encore été mesurée à ce moment, doit être écartée des entrées.
+Les CSV de qualité regroupent les poches qui atteignent le contrôle. Les nouveaux exports utilisent `format_ml` (500 ou 1000). Dans les anciens fichiers, la colonne `format` utilisait les codes 1 et 2. Le verdict 1 indique une poche conforme, 2 un défaut de volume et 3 une microfuite. Pour prédire en amont du contrôle, choisir les variables disponibles au moment de la prédiction. La dose, si elle n'a pas encore été mesurée à ce moment, doit être écartée des entrées.
 
 Le CSV de maintenance utilise des instants pendant la marche du scellage. L'étiquette indique si un arrêt classé en panne commence dans les 60 prochaines secondes simulées. Les 60 dernières secondes de l'essai sont exclues faute de recul suffisant. Les graines 1001–1005 servent à l'entraînement et 2001–2003 à l'évaluation. Les deux ensembles contiennent les classes d'intérêt. Les lignes issues de la même simulation restent ensemble.
+
+### Délai maximal entre dosage et fermeture
+
+Le seuil `DelaiFermetureMax` de `Ejecter_Scellage` vaut 90 s. Deux objets `Assign` mémorisent la fin du dosage et la fin de la fermeture. Le rejet pour délai dépassé est prioritaire sur le tirage de défaut. À 90 s exactement, le critère de délai est satisfait. Les deux motifs alimentent le même bac de rebut et le même bilan matière, avec des compteurs séparés.
+
+La doseuse et le scellage vérifient la place disponible avant de lancer un cycle. Le convoyeur associé et la file aval n'ont qu'un seul poste d'alimentation, ce qui réserve la place jusqu'à la fin du cycle. Les horodatages correspondent ainsi à la fin de l'opération et excluent une attente après fermeture. Les 90 s sont une hypothèse de simulation. Les tableaux de comparaison et les CSV générés avant cette règle correspondent à la configuration précédente.

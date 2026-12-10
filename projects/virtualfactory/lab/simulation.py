@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import re
 import statistics
 import subprocess
 from collections import defaultdict
@@ -17,8 +18,8 @@ PRESETS = {
     "tampons": {"buffer": 16},
     "cadence": {"arrival": 10},
     "priorite_file": {"priority": 0},
-    "cartons_500_absents": {"no_cartons_500": True, "orders": [12, 24], "formats": [1, 2]},
-    "reliquat_500": {"orders": [3, 5, 2], "formats": [1, 2, 1], "no_defects": True},
+    "cartons_500_absents": {"no_cartons_500": True, "orders": [12, 24], "formats": [500, 1000]},
+    "reliquat_500": {"orders": [3, 5, 2], "formats": [500, 1000, 500], "no_defects": True},
 }
 COLUMNS = dict(
     scellage="[Poste_Scellage].State",
@@ -38,7 +39,7 @@ COLUMNS = dict(
 )
 QUALITY = dict(
     ordre="this.obj.Ordre",
-    format="this.obj.FormatPoche",
+    format_ml="this.obj.FormatPoche",
     stabilisation="this.obj.Demarrage",
     usure="this.obj.UsureScellage",
     dose_ml="this.obj.Dose/0.000001[m3]",
@@ -62,16 +63,18 @@ def render(seed, options=None, duration_s=28800, observe=False, live=False):
     }
     if "orders" in o:
         keys["{367,411,389,402}"] = "{" + ",".join(map(str, o["orders"])) + "}"
-        keys["{1,2,1,2}"] = "{" + ",".join(map(str, o["formats"])) + "}"
+        keys["{500,1000,500,1000}"] = "{" + ",".join(map(str, o["formats"])) + "}"
     if o.get("no_cartons_500"):
         keys["Commander_Cartons_500 NextComponent { File_Logistique }"] = "Commander_Cartons_500 NextComponent { File_Logistique }\nCommander_Cartons_500 MaxNumber { 0 }"
     if o.get("no_defects"):
         keys["Defaut_Scellage ProbabilityList { 0.985 0.015 }"] = "Defaut_Scellage ProbabilityList { 1 0 }"
         keys["this.obj.Verdict = abs(this.obj.Dose/this.obj.VolumeCible - 1) > 0.0198 ? 2 : (this.obj.Fuite == 1 ? 3 : 1)"] = "this.obj.Verdict = 1"
     for old, new in keys.items():
-        if s.count(old) != 1:
+        # JaamSim peut ajouter des espaces en sauvegardant la disposition.
+        pattern = re.escape(old).replace(r"\ ", r"[ 	]+")
+        s, count = re.subn(pattern, lambda _: new, s)
+        if count != 1:
             raise ValueError(f"Réglage introuvable ou ambigu : {old}")
-        s = s.replace(old, new)
     s += f"\nSimulation GlobalSubstreamSeed {{ {seed} }}\n"
     if observe:
         s += """

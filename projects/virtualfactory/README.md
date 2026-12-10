@@ -4,13 +4,15 @@
 
 Construire progressivement une simulation pédagogique d'une ligne medtech afin d'étudier les flux, les files, la cadence, la qualité, les arrêts et les indicateurs industriels.
 
+**Statut : V1 terminée au jalon 5.** Le point de reprise pour un autre assistant est dans [AGENTS.md](AGENTS.md). La vidéo de présentation, le site public et l'analyse approfondie des données sont reportés.
+
 ## Modèles JaamSim
 
 - [`Jalon1.cfg`](models/jaamsim/jalons/Jalon1.cfg) — flux discret : arrivée des poches, remplissage, scellage, contrôle et tri.
 - [`Jalon2.cfg`](models/jaamsim/jalons/Jalon2.cfg) — extension du flux avec transfert de liquide et conditionnement par cartons.
 - [`Jalon3.cfg`](models/jaamsim/jalons/Jalon3.cfg) — prototype d'extension comportant des mécanismes supplémentaires, à examiner avant toute utilisation comme modèle de référence.
 - [`Jalon4.cfg`](models/jaamsim/jalons/Jalon4.cfg) — rejets au scellage, purge et reprise de dose, stock de cartons, opérateur partagé et deux formats.
-- [`Jalon5.cfg`](models/jaamsim/jalons/Jalon5.cfg) — ordres de fabrication, blocage par format, qualité et usure liées au procédé, TRS et bilans.
+- [`Jalon5.cfg`](models/jaamsim/jalons/Jalon5.cfg) — modèle de référence V1 : ordres de fabrication, blocage par format, qualité et usure liées au procédé, TRS et bilans.
 - [`Tutoriel_1_BasicProcess.cfg`](models/jaamsim/tutorials/Tutoriel_1_BasicProcess.cfg) — modèle d'apprentissage des composants de base.
 
 La conception, les hypothèses, les paramètres provisoires et les indicateurs sont détaillés dans [`conception.md`](docs/conception.md).
@@ -39,3 +41,5 @@ python3 projects/virtualfactory/lab/simulation.py datasets --output outputs/jaam
 ```
 
 Les résultats de comparaison, les exports CSV et les sessions locales se trouvent sous `outputs/jaamsim/jalon5/` pour les essais déjà réalisés. `--output` modifie ce dossier et `--jar` permet d'indiquer un autre emplacement pour JaamSim. L'atelier écoute sur la boucle locale.
+
+Les résultats générés restent locaux. Pour exploiter la V1 actuelle, régénérer les comparaisons et les jeux de données depuis `Jalon5.cfg`.

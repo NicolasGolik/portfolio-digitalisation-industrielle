@@ -8,6 +8,7 @@
 # Sorties générées par les simulations
 /outputs/
 /projects/virtualfactory/models/jaamsim/jalons/*.dat
+/projects/virtualfactory/models/jaamsim/jalons/*.inp
 *.log
 *.rep
 
