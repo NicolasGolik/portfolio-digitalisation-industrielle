@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VirtualFactory | Atelier Medtech</title>
+<style>
+:root{color-scheme:light;--ink:#112b40;--blue:#12659e;--teal:#007b71;--line:#c3d6e0;--paper:#edf4f8}*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:#102e44;color:white;padding:2rem max(5vw,1.3rem)}header p{margin:0;color:#7ce6d3;font-weight:650}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.05;margin:.35rem 0}
+main{width:min(1080px,93%);margin:1.3rem auto}section{background:white;border:1px solid var(--line);margin:.9rem 0;padding:1.15rem}h2{font-size:1.22rem;margin:0 0 .8rem}
+form{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end}label{display:grid;gap:.25rem;font-weight:600}select,input,button{font:inherit}select,input{width:100%;padding:.4rem;border:1px solid #9ab6c6;background:white}input[type=checkbox]{width:auto}button{background:var(--teal);color:white;padding:.5rem .85rem;border:0;cursor:pointer}button:disabled{opacity:.55}
+.process{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.poste{background:#e4f2f7;padding:.7rem;flex:1;min-width:145px;border-top:3px solid var(--blue)}.poste strong{display:block}.voie{position:relative;min-width:155px;height:2.4rem;flex:1;border-bottom:3px solid #6d8b9b}.poche{position:absolute;bottom:.22rem;transform:translateX(-50%);background:var(--teal);color:white;border-radius:.2rem;padding:.05rem .23rem;font-size:.7rem;white-space:nowrap}#stat{font-weight:550}#replay{margin:.8rem 0;display:grid;grid-template-columns:1fr auto;gap:.5rem}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid var(--line);padding:.5rem}th{color:var(--blue)}small{color:#486476}
+</style>
+<header><p>VIRTUALFACTORY / MEDTECH</p><h1>Atelier de simulation</h1></header>
+<main>
+<section>
+<h2>Lancer un scénario</h2>
+<form id="settings">
+<label>Scénario<select id="scenario">
+<option value="reference">Référence</option><option value="tampons">Tampons plus grands</option>
+<option value="cadence">Arrivées accélérées</option><option value="priorite_file">Opérateur par ordre d’arrivée</option>
+<option value="cartons_500_absents">Cartons 500 mL indisponibles</option><option value="reliquat_500">Reliquat de 500 mL</option>
+</select></label>
+<label>Graine<input id="seed" type="number" min="1" max="1000000" value="1" required></label>
+<label>Durée simulée (s)<input id="duration" type="number" min="30" max="28800" value="720" required></label>
+<label>Inter-arrivée (s)<input id="arrival" type="number" min="5" max="120" placeholder="selon scénario"></label>
+<label><span><input id="live" type="checkbox" checked> Direct ×20</span></label>
+<button>Lancer</button>
+</form>
+<p id="stat" role="status">Prêt.</p>
+</section>
+<section>
+<h2>Vue de la ligne</h2>
+<div class="process">
+<div class="poste"><strong>Doseuse</strong><span id="dose">—</span></div>
+<div class="poste"><strong>Scellage</strong><span id="seal">—</span></div>
+<div class="voie" id="track" aria-label="Convoyeur du scellage au contrôle"></div>
+<div class="poste"><strong>Contrôle</strong><span id="control">—</span></div>
+</div>
+<p id="values"></p><small>Vue du convoyeur entre scellage et contrôle. Les positions proviennent de JaamSim.</small>
+<div id="replay"><input id="slider" type="range" min="0" max="0" value="0" aria-label="Position dans l’historique"><button id="follow">Suivre la fin</button></div>
+</section>
+<section>
+<h2>Comparaison des simulations</h2>
+<table><thead><tr><th>Scénario</th><th>Cartons</th><th>Poches</th><th>TRS</th></tr></thead><tbody id="results"></tbody></table>
+<p id="comparison"></p>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+let run = sessionStorage.getItem('vf-run'), frames = [], cursor = 0, following = true, epoch = 0;
+const translate = {Working:'Production', Idle:'Attente', Breakdown:'Panne', Maintenance:'Maintenance', Stopped:'Bloqué'};
+const names = {reference:'Référence',tampons:'Tampons plus grands',cadence:'Arrivées accélérées',priorite_file:'Opérateur par ordre d’arrivée',cartons_500_absents:'Cartons 500 mL indisponibles',reliquat_500:'Reliquat 500 mL'};
+const nf = new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+function show(i){
+  const f = frames[i]; if(!f) return;
+  el('dose').textContent=f.doseuse; el('seal').textContent=translate[f.scellage] || f.scellage; el('control').textContent=f.controle;
+  el('track').replaceChildren(...f.poches.map(p=>{
+    const item=document.createElement('span'); item.className='poche'; item.textContent=p.id;
+    item.style.left=(100*Math.max(0,Math.min(1,p.position)))+'%'; return item;
+  }));
+  el('values').textContent=`Temps simulé : ${nf.format(f.t)} s · OF ${+f.ordre} · Files : ${+f.file_500} / ${+f.file_1000} · Cartons : ${+f.cartons} · Rebuts : ${+f.rebuts} · Cuve : ${nf.format(f.cuve)} L`;
+}
+function addResult(name,cartons,poches,trs){
+  const row=el('results').insertRow();
+  for(const entry of [name,nf.format(cartons),nf.format(poches),nf.format(trs)+' %']) row.insertCell().textContent=entry;
+}
+async function poll(token) {
+  if(!run || token!==epoch) return;
+  try {
+    const r=await fetch('/api/runs/'+run+'?depuis='+cursor);
+    if(token!==epoch) return;
+    if(r.status===404){ sessionStorage.removeItem('vf-run'); el('stat').textContent='Session terminée. Lance un nouveau scénario.'; return; }
+    if(!r.ok) throw Error();
+    const d=await r.json(); if(token!==epoch) return;
+    frames.push(...d.images); cursor=d.prochain;
+    el('slider').max=Math.max(0,frames.length-1);
+    if(following){ el('slider').value=el('slider').max; show(+el('slider').value); }
+    el('stat').textContent=d.etat===null?'Simulation en cours…':d.etat===0?'Simulation terminée.':'Erreur de simulation.';
+    if(d.images.length===600 || d.etat===null) setTimeout(()=>poll(token),d.images.length===600?0:450);
+    else if(d.etat===0) addResult(names[d.scenario]+' · graine '+d.graine,d.bilan.Cartons,d.bilan['Poches expédiées'],d.bilan['TRS (%)']);
+  } catch {
+    el('stat').textContent='Connexion interrompue. Reprise dès que le serveur répond.';
+    setTimeout(()=>poll(token),1200);
+  }
+}
+el('slider').oninput=()=>{ following=false; show(+el('slider').value); };
+el('follow').onclick=()=>{ following=true; el('slider').value=el('slider').max; show(+el('slider').value); };
+el('settings').onsubmit=async e=>{
+  e.preventDefault(); const button=e.target.querySelector('button'); button.disabled=true;
+  try{
+    const r=await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      scenario:el('scenario').value,graine:+el('seed').value,duree:+el('duration').value,cadence:el('arrival').value,direct:el('live').checked
+    })});
+    const d=await r.json(); if(!r.ok) throw Error(d.erreur);
+    run=d.id; sessionStorage.setItem('vf-run',run); frames=[];cursor=0; following=true;
+    el('slider').max=0; el('track').replaceChildren(); el('stat').textContent='Démarrage…';
+    poll(++epoch);
+  }catch(e){el('stat').textContent=e.message;}finally{button.disabled=false;}
+};
+fetch('/api/comparaison').then(r=>r.json()).then(data=>{
+  for(const [key,value] of Object.entries(data)){
+    const m=value.moyennes; addResult(names[key]+' · '+value.essais.length+' essais',m.cartons,m.poches,100*m.trs);
+  }
+  if(!Object.keys(data).length) el('comparison').textContent='Les résultats du scénario en cours apparaîtront ici.';
+}).catch(()=>{});
+if(run) poll(epoch);
+</script>
+</html>

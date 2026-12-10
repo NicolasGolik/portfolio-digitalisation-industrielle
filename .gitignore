@@ -7,5 +7,9 @@
 
 # Sorties générées par les simulations
 /outputs/
+/projects/virtualfactory/models/jaamsim/jalons/*.dat
 *.log
 *.rep
+
+# Cache Python local
+__pycache__/

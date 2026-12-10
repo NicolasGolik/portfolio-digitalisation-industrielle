@@ -115,3 +115,46 @@ Toutes les valeurs sont des hypothèses synthétiques. Le transfert représente 
 | Alimentation liquide limitée | Débit de réapprovisionnement de 0,01 L/s | Le seuil de disponibilité se ferme 536 fois, avec reprises après réapprovisionnement. 139 cartons expédiés. |
 
 Sur le scénario nominal, le remplissage est utilisé à 80,9 %. La traversée moyenne d'une poche expédiée est de 94,5 s. Le scellage cumule 7,1 min de panne et 9 min d'entretien. Le transfert de liquide atteint 1 165 L. La consommation calculée est de 28,90 kWh et le coût calculé est de 789,84 €, soit 0,346 € par poche expédiée.
+
+## Jalon 4 — pertes en amont et deux formats
+
+Ouvrir `models/jaamsim/jalons/Jalon4.cfg` dans JaamSim 2026-09. Toutes les valeurs restent des hypothèses de simulation.
+
+| Extension | Comportement retenu |
+|---|---|
+| Rejet au scellage | 1,5 % de rejets immédiats modélisés après le cycle de scellage. Ces poches avaient déjà été remplies. Les microfuites restent traitées au contrôle final. |
+| Purge | Un arrêt planifié de 90 s par heure est suivi d'une purge de 20 s à 50 mL/s vers une cuve de purge indépendante, soit 1 L par séquence nominale. |
+| Dose interrompue | Le poste suspend la dose en cours. Après la purge, il reprend la même poche et termine le volume restant. Le modèle suppose que le circuit de purge peut être isolé de la poche. |
+| Stocks de cartons | Deux stocks physiques. Lorsque le stock projeté d'un format, livraisons en cours comprises, descend sous trois cartons, le générateur en commande cinq. Le cartonnage attend à la fois un carton et un lot complet de poches. |
+| Opérateur partagé | Un seul opérateur transporte les cartons et répare le scellage. Le transport occupe l'opérateur pendant 24 s par carton. Une réparation attend si l'opérateur est déjà occupé. |
+| Formats | Campagnes alternées de deux heures, 500 mL et 1 L. Le format est fixé à l'entrée de la poche. Le réglage de 45 s attend une doseuse libre lors du passage effectif au nouveau format. Les cartons contiennent cinq poches de 500 mL ou quatre poches de 1 L. |
+
+### Vérifications du procédé
+
+- **Nominal, 8 h**. 23 rejets immédiats au scellage et 38 au contrôle final. 8 L purgés dans la cuve dédiée. Trois changements de format et 386 cartons expédiés (220 cartons de 500 mL et 166 cartons de 1 L, soit 1 764 poches au total). Environ 22 s d'attente de l'opérateur avant réparation du scellage sur cette exécution.
+- **Dose interrompue après 4 s**. Avec une seule poche de 500 mL, 200 mL sont transférés avant l'arrêt. Après la purge de 1 L, la dose reprend jusqu'à un total de 500 mL et une seule poche quitte le remplissage.
+- **Pénurie de cartons**. Avec un transport de 150 s par carton, les deux files de conditionnement atteignent leur capacité de dix poches. Le blocage se propage en amont et 184 cartons sont expédiés sur 8 h.
+
+Les résultats utilisent les compteurs du modèle. La cuve de transfert cumule toutes les doses physiques simulées, y compris les poches rejetées et les doses en cours. La cuve de purge cumule uniquement le débit de purge.
+
+## Jalon 5 — ordres, analyses et atelier local
+
+- Le plan nominal lance quatre ordres successifs de 367, 411, 389 et 402 poches, aux formats 500 mL, 1 L, 500 mL et 1 L. Les quantités sont des quantités lancées. Un rebut ne déclenche pas automatiquement un remplacement.
+- Les poches conformes des lots incomplets restent dans la file de leur format. Elles peuvent rejoindre le prochain carton de ce format. Les ordres et les poches restent identifiables, même si un carton regroupe deux ordres du même format.
+- Le contrôle choisit la première poche dont la file de destination a de la place. Il retient donc une poche avant inspection lorsque la file de son format est pleine. Le passage de l'autre format dépend de sa présence dans le tampon de contrôle.
+- La dose présente un décalage sur les cinq premières poches après réglage. Le risque simulé de microfuite augmente avec le temps de marche du scellage depuis la dernière réparation. La durée jusqu'à la panne est tirée entre 24 et 52 min de marche. La réparation réinitialise l'usure au cycle suivant. La vibration est un signal synthétique bruité.
+- Le TRS est une mesure de référence à l'échelle de la ligne, rapportée à l'horizon planifié de simulation. Il utilise le temps de fonctionnement au scellage et des temps idéaux pondérés par format, à 360 et 180 poches/h. Les fins d'ordre sans demande restent incluses dans cet horizon. Les états du scellage et les causes au remplissage et au contrôle sont visibles pendant le scénario.
+- Le bilan sépare les litres purgés, expédiés et rebutés. Le solde en encours inclut le résidu numérique lié au pas de 0,1 s du circuit liquide. Ce solde peut être légèrement négatif quand l'encours réel est proche de zéro. L'énergie de marche conserve les puissances du jalon 3. Des puissances supplémentaires s'appliquent aux temps d'attente et d'arrêt selon le poste.
+
+### Essais ciblés
+
+- En coupant l'approvisionnement en cartons de 500 mL, la file atteint dix poches. Six cartons de 1 L sont quand même expédiés.
+- Les trois poches conformes laissées par le premier ordre de 500 mL attendent pendant l'ordre de 1 L. Elles sont mises en carton avec les deux poches du dernier ordre de 500 mL.
+- Quatre configurations ont été répétées avec cinq graines communes. Les volumes expédiés sont identiques en moyenne sur le poste de 8 h pour ce carnet fini. L'attente avant réparation distingue les règles de priorité. La réparation prioritaire donne environ 18 s d'attente cumulée en moyenne, contre 66 s avec les livraisons en concurrence à même priorité.
+- Les instantanés natifs sont lus toutes les secondes simulées. Un essai en direct a observé l'état du scellage et la progression des poches sur le convoyeur avant la fin de JaamSim. La même source alimente la relecture.
+
+### Jeux de données
+
+Les CSV de qualité regroupent les poches qui atteignent le contrôle. Le verdict 1 indique une poche conforme, 2 un défaut de volume et 3 une microfuite. Pour prédire en amont du contrôle, choisir les variables disponibles au moment de la prédiction. La dose, si elle n'a pas encore été mesurée à ce moment, doit être écartée des entrées.
+
+Le CSV de maintenance utilise des instants pendant la marche du scellage. L'étiquette indique si un arrêt classé en panne commence dans les 60 prochaines secondes simulées. Les 60 dernières secondes de l'essai sont exclues faute de recul suffisant. Les graines 1001–1005 servent à l'entraînement et 2001–2003 à l'évaluation. Les deux ensembles contiennent les classes d'intérêt. Les lignes issues de la même simulation restent ensemble.
