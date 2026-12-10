@@ -1,0 +1,11 @@
+# Fichiers locaux macOS et consignes privées de Codex
+.DS_Store
+/AGENTS.md
+
+# Exécutable JaamSim téléchargé localement
+/JaamSim*.jar
+
+# Sorties générées par les simulations
+/outputs/
+*.log
+*.rep

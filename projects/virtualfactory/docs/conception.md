@@ -1,0 +1,117 @@
+# VirtualFactory — remplissage de poches de perfusion
+
+## Statut et périmètre
+
+Chaîne de référence retenue pour la conception. Il s'agit d'un modèle pédagogique à données synthétiques, pas d'une gamme de fabrication ni d'une validation d'un dispositif médical.
+
+## Flux conceptuel
+
+**Flux discret des unités**
+
+Poches vides → file avant remplissage → remplissage → file avant scellage → scellage → convoyeur → file avant contrôle → contrôle qualité → tri conforme / rebut. Les poches conformes attendent en file puis sont conditionnées par lots de cinq, avant un convoyeur d'expédition et la sortie. Les rebuts sortent séparément.
+
+Une entité JaamSim représente une poche jusqu'au conditionnement. `Pack` rassemble cinq poches dans un `EntityContainer` représentant un carton ; chaque poche demande 1 s de temps de conditionnement, soit 5 s par carton complet. Un convoyeur d'expédition transporte ensuite le carton vers la sortie. Les valeurs sont provisoires. En fin de simulation, une file de conditionnement peut contenir moins de cinq poches : elles ne constituent pas un carton expédié.
+
+**Flux liquide du jalon 2**
+
+Cuve d'alimentation → débit fixe commandé par l'état du poste de remplissage → cuve de liquide transféré.
+
+Le débit est actif pendant le service du poste. Chaque poche a un volume cible de démonstration de 0,5 L ; son temps de remplissage est calculé par `volume cible / débit`. Le circuit est donc relié au cycle discret et la cuve réceptrice cumule le liquide effectivement transféré. Pour l'instant, les cuves représentent une réserve et un total consommé : le modèle ne représente pas encore de tuyauterie hydraulique détaillée, de pompe, de pression, de niveau variable pilotant le poste, ni de volume propre à chaque poche après remplissage.
+
+## Hypothèses de la première version
+
+- Une seule référence de poche et un seul flux de production.
+- Chaque poche vide suit le même routage.
+- Les temps sont des valeurs provisoires synthétiques pour vérifier la logique, pas des données industrielles.
+- Le remplissage, le scellage et le contrôle sont représentés par des postes discrets.
+- Une loi exponentielle provisoire génère les arrivées ; les durées de scellage et de contrôle suivent des lois uniformes provisoires.
+- Un taux de conformité synthétique permet de vérifier le tri vers la sortie conforme ou le rebut.
+- La chimie, la stérilité, le nettoyage en place, la réglementation et les spécifications médicales ne sont pas modélisés dans ce premier jalon.
+
+## Paramètres provisoires du jalon 1
+
+| Paramètre | Valeur de démonstration | Statut |
+|---|---:|---|
+| Inter-arrivée des poches | Exponentielle, moyenne 12 s | Synthétique, à remplacer |
+| Temps de remplissage | Uniforme 8–12 s | Synthétique, utilisé au jalon 1 |
+| Temps de scellage | Uniforme 4–6 s | Synthétique, à remplacer |
+| Temps de contrôle | Uniforme 3–5 s | Synthétique, à remplacer |
+| Conformité au contrôle | 98 % | Hypothèse de test, non mesurée |
+| Durée de simulation | 8 h | Paramètre de démonstration |
+
+## Paramètres liquides provisoires du jalon 2
+
+| Paramètre | Valeur de démonstration | Statut |
+|---|---:|---|
+| Volume cible par poche | 0,5 L | Valeur de démonstration, à définir |
+| Débit de remplissage | 0,05 L/s | Débit fixe de démonstration |
+| Temps de remplissage | 10 s (= 0,5 L / 0,05 L/s) | Calculé dans le modèle du jalon 2 |
+
+## Paramètres de transfert et de conditionnement du jalon 2
+
+| Paramètre | Valeur de démonstration | Statut |
+|---|---:|---|
+| Convoyeur scellage → contrôle | 5 s de trajet | Hypothèse synthétique |
+| Taille d'un carton | 5 poches conformes | Choix de démonstration |
+| Temps de conditionnement | 1 s par poche, donc 5 s par carton complet | Hypothèse synthétique |
+| Convoyeur d'expédition | 8 s de trajet par carton | Hypothèse synthétique |
+
+## Indicateurs à suivre
+
+- Poches générées, conformes et rejetées.
+- Débit par poste et débit de sortie.
+- Longueur moyenne et maximale des files.
+- Taux d'utilisation des postes.
+- Temps de traversée et temps d'attente par poche.
+- Pour l'extension liquide : volume total consommé, débit de remplissage et écart au volume cible.
+- Pour les extensions ultérieures : arrêts, pannes, maintenance, énergie et coûts.
+
+## Construction progressive dans JaamSim
+
+1. **Jalon 1 — flux discret** : arrivées, remplissage, scellage, contrôle et tri conforme/rebut ; testé.
+2. **Jalon 2 — liquide, transfert et conditionnement** : débit fixe actif pendant le remplissage, deux convoyeurs et cartons de cinq poches conformes ; testé sur 8 h.
+3. **Jalon 3 — exploitation de la ligne** : capacités finies, réapprovisionnement liquide, défauts par poche, maintenance et pannes, indicateurs, énergie et coûts. Validé sur un scénario nominal et trois scénarios de contrainte.
+
+Chaque jalon est vérifié avant d'ajouter le suivant.
+
+### Résultat de validation du jalon 2
+
+Exécution JaamSim 2026-09, 8 h simulées, paramètres synthétiques ci-dessus : 2 378 poches traitées au remplissage, 2 335 poches conformes conditionnées dans 467 cartons complets, 40 rebutées, deux poches conformes en attente du prochain lot et une poche encore dans le contrôle à l'arrêt. La cuve d'alimentation passe de 5,000 à 3,811 m³ et la cuve de transfert atteint 1,189 m³. Le bilan liquide correspond à 2 378 × 0,0005 m³ par poche ; le bilan cartons correspond à 467 × 5 poches. Ces chiffres vérifient la logique du modèle, pas des objectifs industriels.
+
+
+## Jalon 3 — configuration de référence
+
+Ouvrir `Tutoriels/VirtualFactory_PochesPerfusion_Jalon3.cfg` dans JaamSim. Pour exécuter le modèle sans interface depuis le dossier du projet :
+
+```sh
+java -jar JaamSim2026-09.jar Tutoriels/VirtualFactory_PochesPerfusion_Jalon3.cfg -h
+```
+
+Le fichier `VirtualFactory_PochesPerfusion_Jalon3.dat` contient les résultats de fin de simulation. Dans la vue 2D, le flux de production est au centre, les lois de cycle et de qualité sont espacées au-dessus, et les éléments du circuit liquide et de maintenance sont en dessous.
+
+| Élément | Règle du modèle |
+|---|---|
+| Approvisionnement | Arrivées exponentielles, moyenne 12 s. Le générateur se met en attente quand le tampon d'entrée est plein. |
+| Convoyeurs | 4 s du remplissage au scellage, 5 s du scellage au contrôle et 8 s pour l'expédition. |
+| Capacités | Entrée 12, scellage 6, contrôle 6, cartonnage 10. Les transferts vers le scellage et le contrôle réservent de la place aux poches déjà en transit. Les seuils pilotent l'arrêt et la reprise. `MaxValidLength` reste un contrôle de cohérence. |
+| Liquide | Une réserve de 5 000 L alimente une cuve de service de 150 L par un transfert de 0,10 L/s. Le transfert s'enclenche à 20 L et s'arrête à 80 L. En dessous de 1 L, le poste attend avant de lancer un nouveau remplissage. |
+| Remplissage | Cible 500 mL, dose simulée uniforme de 490 à 510 mL et débit de 50 mL/s. Le temps de cycle dépend de la dose tirée. Le débit est intégré par pas de 0,1 s. |
+| Qualité | Le contrôle dure de 3 à 5 s. Une poche hors de ±9,9 mL est orientée au rebut. Une fuite est simulée par un tirage à 1 %. Le motif volume est prioritaire lorsque les deux défauts coexistent. |
+| Cartonnage | Cinq poches conformes par carton. Temps uniforme de 0,8 à 1,2 s par poche. Le comptage d'expédition lit le contenu du carton à son arrivée. |
+| Panne et entretien | Scellage uniquement. Intervalle exponentiel moyen de 35 minutes de marche entre pannes. Réparation de 2 à 5 minutes. Entretien de 3 minutes toutes les 2 heures, après la tâche en cours. |
+| Indicateurs | Poches, cartons, motifs de rebut, rendement qualité, débit d'expédition, traversée des poches expédiées, longueurs et attentes des files, utilisation des postes, durées de panne et d'entretien. |
+| Énergie | Puissances de marche retenues : 2 kW au remplissage, 3 au scellage, 1 au contrôle, 0,6 au cartonnage, 0,3 par convoyeur et 0,4 pour le transfert liquide. |
+| Coûts | 0,12 € par poche lancée, 5 €/m³ de liquide, 0,35 € par carton engagé en expédition, 0,03 € par rebut, 25 €/h de main-d'œuvre, 45 €/h de panne ou d'entretien, 0,20 €/kWh. Coûts machines en marche de 12, 9, 6 et 5 €/h respectivement pour remplissage, scellage, contrôle et cartonnage. |
+
+Toutes les valeurs sont des hypothèses synthétiques. Le transfert représente la fonction d'une pompe par un débit imposé. La pression et les pertes de charge restent hors du modèle. La dose est conservée comme attribut de la poche, tandis que le circuit calcule le volume transféré cumulé. La cuve de cumul peut inclure du liquide de poches qui n'ont pas encore atteint le contrôle. Le coût par poche expédiée répartit les charges du poste de 8 h sur les sorties, y compris les charges déjà engagées sur l'encours.
+
+### Vérification dans JaamSim 2026-09 sur 8 heures
+
+| Scénario | Modification | Résultat |
+|---|---|---|
+| Nominal | Réglages du fichier | 2 332 poches lancées, 2 329 sorties du remplissage et 2 327 contrôlées. 456 cartons de 5 expédiés et 44 rebuts (11 volume et 33 fuite). Trois conformes en attente du prochain lot. |
+| Contrôle ralenti | Contrôle uniforme de 22 à 24 s | File de contrôle à 6, tampon de scellage à 6, entrée à 12. La production continue à un débit réduit et expédie 243 cartons. |
+| Cartonnage ralenti | Mise en carton de 19 à 21 s par poche | Tampon de conditionnement à 10. Le blocage se propage jusqu'à l'entrée. 286 cartons expédiés. |
+| Alimentation liquide limitée | Débit de réapprovisionnement de 0,01 L/s | Le seuil de disponibilité se ferme 536 fois, avec reprises après réapprovisionnement. 139 cartons expédiés. |
+
+Sur le scénario nominal, le remplissage est utilisé à 80,9 %. La traversée moyenne d'une poche expédiée est de 94,5 s. Le scellage cumule 7,1 min de panne et 9 min d'entretien. Le transfert de liquide atteint 1 165 L. La consommation calculée est de 28,90 kWh et le coût calculé est de 789,84 €, soit 0,346 € par poche expédiée.
