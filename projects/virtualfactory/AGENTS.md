@@ -20,7 +20,7 @@ Les paramètres sont synthétiques. Le modèle sert à étudier les flux, la qua
 - Répondre en français et expliquer les composants à partir du fichier actuel. Une question ou une remarque pendant une revue appelle une explication. Modifier le modèle sur demande.
 - Travailler dans le même `Jalon5.cfg` que l'utilisateur, après son enregistrement dans JaamSim. Conserver ses vues, son cadrage, ses fenêtres et ses positions sauf demande explicite.
 - Laisser les composants visibles, utiliser les labels natifs et placer les objets `Assign` dans le flux qu'ils traitent.
-- Vérifier les paramètres JaamSim dans la documentation officielle ou dans la version installée. Les jalons précédents servent de références historiques.
+- Vérifier les paramètres JaamSim d'abord dans la documentation locale `reference/jaamsim/` (racine du dépôt), générée depuis la version installée, avant toute recherche en ligne. Les jalons précédents servent de références historiques.
 
 ## Vérifier et redémarrer
 

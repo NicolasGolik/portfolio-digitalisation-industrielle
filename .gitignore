@@ -14,3 +14,8 @@
 
 # Cache Python local
 __pycache__/
+
+# Documentation JaamSim extraite du JAR local (régénérable, voir reference/jaamsim/README.md)
+/reference/jaamsim/*
+!/reference/jaamsim/README.md
+!/reference/jaamsim/outils/
